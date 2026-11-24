@@ -1,5 +1,7 @@
 # Getting Started
 
+> 💡 **For a comprehensive verification walkthrough, test credentials, and architecture overview, see the root [QUICKSTART.md](../QUICKSTART.md).**
+
 This guide will help you set up and run the ATS Recruitment Management System locally.
 
 ## Prerequisites
