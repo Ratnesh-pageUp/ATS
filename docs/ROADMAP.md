@@ -318,6 +318,48 @@ This roadmap outlines the phased development approach for the ATS Recruitment Ma
 
 ---
 
+## 👥 Phase 8: User Management, Granular RBAC & Direct Applications (PLANNED)
+
+**Goal**: Complete admin user administration, strict role-based access control, settings/profile management, and direct candidate applications with unlisted/confidential jobs.
+
+*Full specification*: see [`docs/RBAC-AND-DIRECT-APPLICATIONS-SPEC.md`](./RBAC-AND-DIRECT-APPLICATIONS-SPEC.md).
+
+### Backend Tasks
+- [ ] User management API (Admin only)
+  - [ ] `POST /api/users` — Create staff account with role (`ADMIN`, `RECRUITER`, `INTERVIEWER`)
+  - [ ] `PATCH /api/users/:id` — Update staff profile, role, and status
+  - [ ] `PATCH /api/users/:id/password` — Admin reset password
+  - [ ] `DELETE /api/users/:id` — Soft-deactivate user account
+- [ ] Self profile & password management
+  - [ ] `PATCH /api/auth/profile` — Update own name & phone
+  - [ ] `PATCH /api/auth/change-password` — Change password with current password verification
+- [ ] Role-based data scoping
+  - [ ] Restrict `INTERVIEWER` role in `InterviewsService` to only assigned interviews
+  - [ ] Restrict `INTERVIEWER` candidate viewing to assigned interview candidates only
+- [ ] Direct candidate applications & unlisted jobs
+  - [ ] Add `isUnlisted` boolean flag to `JobPosition` schema
+  - [ ] Exclude `isUnlisted: true` positions from public `/apply` careers page
+  - [ ] `POST /api/applications/direct` endpoint to create candidate application without a public job posting
+
+### Frontend Tasks
+- [ ] Role-based navigation & route protection
+  - [ ] Filter sidebar navigation based on `user.role` (Admin vs. Recruiter vs. Interviewer)
+  - [ ] Protect `/users`, `/jobs`, and `/email-templates` from unauthorized roles
+- [ ] User management page (`/users`)
+  - [ ] Staff list table with role & status filters
+  - [ ] "Add Staff Member" modal
+  - [ ] "Edit Role & Status" modal
+  - [ ] "Reset Password" modal
+- [ ] Settings page (`/settings`)
+  - [ ] "My Profile" tab with personal details and password change form
+  - [ ] "Company Settings" tab for Admins
+- [ ] Direct application feature (`/applications`)
+  - [ ] "+ Add Candidate" button on Applications page
+  - [ ] Modal supporting candidate info, resume upload, and unlisted/confidential job creation
+  - [ ] Direct interview scheduling for unlisted candidates
+
+---
+
 ## Future Enhancements (Post-MVP)
 
 - [ ] Candidate self-service portal

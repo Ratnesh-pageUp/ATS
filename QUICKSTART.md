@@ -203,3 +203,9 @@ Follow these steps to confirm all systems are working properly:
 
 ### Q: How do I enable real emails to candidates?
 - Sign up at [Resend.com](https://resend.com), get an API key, add `RESEND_API_KEY="re_..."` and your verified `EMAIL_FROM` address to `backend/.env`, then restart the backend.
+
+---
+
+## 📌 6. Next Planned Features & Architecture Spec
+- **User Management, RBAC & Direct Candidate Applications**: See full technical and UX specification in [`docs/RBAC-AND-DIRECT-APPLICATIONS-SPEC.md`](./docs/RBAC-AND-DIRECT-APPLICATIONS-SPEC.md).
+
