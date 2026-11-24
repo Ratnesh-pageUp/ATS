@@ -1,0 +1,383 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==================== User Management ====================
+
+enum UserRole {
+  ADMIN
+  RECRUITER
+  INTERVIEWER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  password  String
+  firstName String
+  lastName  String
+  role      UserRole   @default(RECRUITER)
+  status    UserStatus @default(ACTIVE)
+  phone     String?
+  avatar    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  assignedApplications     Application[]        @relation("AssignedReviewer")
+  interviewsCreated        Interview[]          @relation("InterviewCreator")
+  interviewParticipations  InterviewParticipant[]
+  interviewFeedbacks       InterviewFeedback[]
+  applicationNotes         ApplicationNote[]
+  applicationActivities    ApplicationActivity[]
+  emailLogs                EmailLog[]
+  refreshTokens            RefreshToken[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@map("refresh_tokens")
+}
+
+// ==================== Job Positions ====================
+
+enum JobPositionStatus {
+  ACTIVE
+  CLOSED
+  DRAFT
+}
+
+model JobPosition {
+  id          String            @id @default(cuid())
+  title       String
+  department  String?
+  location    String?
+  type        String?           // Full-time, Part-time, Contract
+  description String?           @db.Text
+  requirements String?          @db.Text
+  status      JobPositionStatus @default(DRAFT)
+  openings    Int               @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  applications Application[]
+
+  @@index([status])
+  @@map("job_positions")
+}
+
+// ==================== Applications ====================
+
+enum ApplicationStatus {
+  NEW
+  SCREENING
+  SELECTED
+  INTERVIEW_SCHEDULED
+  ON_HOLD
+  REJECTED
+  HIRED
+  WITHDRAWN
+}
+
+model Application {
+  id               String            @id @default(cuid())
+  referenceNumber  String            @unique
+  jobPositionId    String
+  assignedReviewerId String?
+
+  // Candidate info
+  candidateName    String
+  candidateEmail   String
+  candidatePhone   String
+  portfolioUrl     String?
+  yearsExperience  Float
+
+  status           ApplicationStatus @default(NEW)
+
+  submittedAt      DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  // Relations
+  jobPosition      JobPosition       @relation(fields: [jobPositionId], references: [id])
+  assignedReviewer User?             @relation("AssignedReviewer", fields: [assignedReviewerId], references: [id])
+  resume           Resume?
+  interviews       Interview[]
+  notes            ApplicationNote[]
+  activities       ApplicationActivity[]
+  statusHistory    ApplicationStatusHistory[]
+
+  @@index([jobPositionId])
+  @@index([status])
+  @@index([candidateEmail])
+  @@index([submittedAt])
+  @@index([assignedReviewerId])
+  @@map("applications")
+}
+
+model Resume {
+  id            String   @id @default(cuid())
+  applicationId String   @unique
+  fileName      String
+  originalName  String
+  fileSize      Int
+  mimeType      String
+  storageKey    String   // S3 key or path
+  storageUrl    String?  // Signed URL or public URL
+
+  uploadedAt    DateTime @default(now())
+
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@map("resumes")
+}
+
+model ApplicationStatusHistory {
+  id            String            @id @default(cuid())
+  applicationId String
+  fromStatus    ApplicationStatus?
+  toStatus      ApplicationStatus
+  changedById   String?
+  reason        String?           @db.Text
+
+  createdAt     DateTime          @default(now())
+
+  application   Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId])
+  @@map("application_status_history")
+}
+
+model ApplicationNote {
+  id            String   @id @default(cuid())
+  applicationId String
+  authorId      String
+  content       String   @db.Text
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  author        User        @relation(fields: [authorId], references: [id])
+
+  @@index([applicationId])
+  @@index([authorId])
+  @@map("application_notes")
+}
+
+// ==================== Interviews ====================
+
+enum InterviewStatus {
+  DRAFT
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+  PENDING_FEEDBACK
+  NO_SHOW
+}
+
+enum InterviewMode {
+  ONLINE
+  OFFLINE
+}
+
+model Interview {
+  id              String          @id @default(cuid())
+  applicationId   String
+  round           String          // "Technical Round 1", "HR Round", etc.
+  scheduledDate   DateTime?
+  scheduledTime   DateTime?       // Start time
+  endTime         DateTime?
+  mode            InterviewMode   @default(ONLINE)
+  meetingUrl      String?
+  location        String?
+  status          InterviewStatus @default(DRAFT)
+  notes           String?         @db.Text
+  cancellationReason String?      @db.Text
+
+  createdById     String
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  // Relations
+  application     Application             @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  createdBy       User                    @relation("InterviewCreator", fields: [createdById], references: [id])
+  participants    InterviewParticipant[]
+  feedbacks       InterviewFeedback[]
+
+  @@index([applicationId])
+  @@index([status])
+  @@index([scheduledDate])
+  @@map("interviews")
+}
+
+model InterviewParticipant {
+  id          String   @id @default(cuid())
+  interviewId String
+  userId      String
+  role        String   @default("INTERVIEWER") // INTERVIEWER, PANEL_MEMBER, etc.
+
+  createdAt   DateTime @default(now())
+
+  interview   Interview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@unique([interviewId, userId])
+  @@index([userId])
+  @@map("interview_participants")
+}
+
+// ==================== Interview Feedback ====================
+
+enum FeedbackRecommendation {
+  STRONGLY_RECOMMENDED
+  RECOMMENDED
+  HOLD
+  NOT_RECOMMENDED
+}
+
+model InterviewFeedback {
+  id                    String                  @id @default(cuid())
+  interviewId           String
+  reviewerId            String
+
+  technicalRating       Int                     // 1-5
+  communicationRating   Int                     // 1-5
+  problemSolvingRating  Int                     // 1-5
+  overallRating         Int                     // 1-5
+
+  strengths             String?                 @db.Text
+  improvements          String?                 @db.Text
+  generalFeedback       String?                 @db.Text
+  recommendation        FeedbackRecommendation
+
+  submittedAt           DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+
+  interview             Interview               @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  reviewer              User                    @relation(fields: [reviewerId], references: [id])
+
+  @@unique([interviewId, reviewerId])
+  @@index([interviewId])
+  @@map("interview_feedbacks")
+}
+
+// ==================== Email Management ====================
+
+enum EmailTemplateType {
+  APPLICATION_RECEIVED
+  INTERVIEW_INVITATION
+  INTERVIEW_RESCHEDULED
+  INTERVIEW_CANCELLED
+  INTERVIEW_REMINDER
+  APPLICATION_ON_HOLD
+  APPLICATION_REJECTED
+  SELECTION_CONFIRMATION
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+  QUEUED
+}
+
+model EmailTemplate {
+  id          String            @id @default(cuid())
+  name        String
+  type        EmailTemplateType @unique
+  subject     String
+  body        String            @db.Text
+  isActive    Boolean           @default(true)
+  isDefault   Boolean           @default(false)
+
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  // Relations
+  emailLogs   EmailLog[]
+
+  @@map("email_templates")
+}
+
+model EmailLog {
+  id              String       @id @default(cuid())
+  templateId      String?
+  toEmails        String[]
+  ccEmails        String[]     @default([])
+  bccEmails       String[]     @default([])
+  subject         String
+  body            String       @db.Text
+  status          EmailStatus  @default(PENDING)
+  errorMessage    String?      @db.Text
+  retryCount      Int          @default(0)
+  sentById        String?
+
+  sentAt          DateTime?
+  createdAt       DateTime     @default(now())
+
+  template        EmailTemplate? @relation(fields: [templateId], references: [id])
+  sentBy          User?          @relation(fields: [sentById], references: [id])
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("email_logs")
+}
+
+// ==================== Activity Log ====================
+
+enum ActivityType {
+  APPLICATION_SUBMITTED
+  REVIEWER_ASSIGNED
+  STATUS_CHANGED
+  INTERVIEW_SCHEDULED
+  INTERVIEW_RESCHEDULED
+  INTERVIEW_CANCELLED
+  EMAIL_SENT
+  NOTE_ADDED
+  FEEDBACK_SUBMITTED
+}
+
+model ApplicationActivity {
+  id              String       @id @default(cuid())
+  applicationId   String
+  type            ActivityType
+  description     String
+  metadata        Json?        // Additional structured data
+  performedById   String?
+
+  createdAt       DateTime     @default(now())
+
+  application     Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  performedBy     User?        @relation(fields: [performedById], references: [id])
+
+  @@index([applicationId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("application_activities")
+}
