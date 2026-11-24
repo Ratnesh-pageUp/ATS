@@ -233,59 +233,52 @@ This roadmap outlines the phased development approach for the ATS Recruitment Ma
 
 ---
 
-## 📧 Phase 6: Email Notifications
+## 🚧 Phase 6: Email Notifications (IMPLEMENTED — PROVIDER CONFIGURATION PENDING)
 
 **Goal**: Automated email notifications with template management
 
 ### Backend Tasks
-- [ ] Email template CRUD
-  - [ ] Create template
-  - [ ] Update template
-  - [ ] List templates
-  - [ ] Activate/deactivate
-- [ ] Template rendering
-  - [ ] Placeholder replacement
-  - [ ] Dynamic content injection
+- [x] Email template CRUD
+  - [x] Create template (`POST /email-templates`)
+  - [x] Update template (`PATCH /email-templates/:id`)
+  - [x] List templates (`GET /email-templates`)
+  - [x] Activate/deactivate through template updates
+- [x] Template rendering
+  - [x] Placeholder replacement (`{{candidateName}}`, `{{jobTitle}}`, etc.)
+  - [x] Dynamic subject and body rendering
 - [ ] Email queue setup
-  - [ ] BullMQ configuration
-  - [ ] Email job processor
-  - [ ] Retry logic
-  - [ ] Dead letter queue
-- [ ] Email sending
-  - [ ] Integration with Resend/SES
-  - [ ] HTML email formatting
-  - [ ] Attachment support
-- [ ] Email logging
-  - [ ] Log all sent emails
-  - [ ] Track delivery status
-  - [ ] Error tracking
-- [ ] Notification triggers
-  - [ ] Application received
-  - [ ] Interview invitation
-  - [ ] Interview rescheduled
-  - [ ] Interview cancelled
-  - [ ] Status changed
+  - [ ] BullMQ background worker, retry policy, and dead-letter queue (deferred; current send is immediate)
+- [x] Email sending
+  - [x] Resend integration (activated when `RESEND_API_KEY` is configured)
+  - [x] Plain-text and HTML email body support
+  - [ ] Attachments (deferred)
+- [x] Email logging
+  - [x] Persist all sends / simulations in `EmailLog`
+  - [x] Delivery status (`SENT` / `FAILED`) and provider error tracking
+- [x] Notification triggers
+  - [x] Application received
+  - [x] Interview invitation
+  - [ ] Interview rescheduled (deferred)
+  - [x] Interview cancelled
+  - [ ] Application status changed (rejection/selection trigger deferred)
 
 ### Frontend Tasks
-- [ ] Email templates page
-  - [ ] Template list
-  - [ ] Create template form
-  - [ ] Edit template form
-  - [ ] Template preview
-  - [ ] Available placeholders guide
-- [ ] Email composer
-  - [ ] Template selector
-  - [ ] Subject editor
-  - [ ] Body editor with preview
-  - [ ] To/CC/BCC inputs
-  - [ ] Send test email
-- [ ] Email history
-  - [ ] Sent emails log
-  - [ ] Delivery status
-  - [ ] View sent email
-  - [ ] Resend option
+- [x] Email templates page (`/email-templates`)
+  - [x] Template list
+  - [x] Create template form (admin)
+  - [x] Edit template form
+  - [x] Sample-data preview
+  - [x] Available placeholders guide
+- [x] Test email composer
+  - [x] Template test-send dialog and recipient input
+  - [x] Subject/body preview
+- [x] Email history
+  - [x] Sent/simulated email logs
+  - [x] Delivery status display
 
-**Estimated Duration**: 2 weeks
+**Provider activation required**: Set `RESEND_API_KEY` and a Resend-verified `EMAIL_FROM` address in `backend/.env`, then restart the backend. Until configured, test sends are safely simulated and still recorded in Email History.
+
+**Build Verification**: ✅ Backend and frontend compile successfully
 
 ---
 

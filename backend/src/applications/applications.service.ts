@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { EmailsService } from '../emails/emails.service';
 import { CreateApplicationDto, QueryApplicationsDto } from './dto';
 import { FileUploadService } from './file-upload.service';
 import { ApplicationStatus, Prisma, ActivityType } from '@prisma/client';
@@ -9,6 +10,7 @@ export class ApplicationsService {
   constructor(
     private prisma: PrismaService,
     private fileUploadService: FileUploadService,
+    private emailsService: EmailsService,
   ) {}
 
   private generateReferenceNumber(): string {
@@ -82,6 +84,20 @@ export class ApplicationsService {
         resume: true,
       },
     });
+
+    // Email delivery must never block or undo a successful application submission.
+    try {
+      await this.emailsService.notifyApplicationReceived({
+        id: application.id,
+        candidateName: application.candidateName,
+        candidateEmail: application.candidateEmail,
+        referenceNumber: application.referenceNumber,
+        jobTitle: application.jobPosition.title,
+      });
+    } catch (error) {
+      // The email service records provider failures; continue with the created application.
+      console.error('Application confirmation email could not be sent:', error);
+    }
 
     return application;
   }

@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { EmailsService } from '../emails/emails.service';
 import {
   CreateInterviewDto,
   UpdateInterviewDto,
@@ -11,7 +12,10 @@ import { ActivityType, ApplicationStatus, InterviewStatus, Prisma } from '@prism
 
 @Injectable()
 export class InterviewsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private emailsService: EmailsService,
+  ) {}
 
   async create(createDto: CreateInterviewDto, userId: string) {
     const { interviewerIds, scheduledDate, scheduledTime, endTime, ...rest } = createDto;
@@ -106,6 +110,25 @@ export class InterviewsService {
         },
       },
     });
+
+    // An email-provider failure must not prevent an interview from being scheduled.
+    try {
+      await this.emailsService.notifyInterviewInvitation({
+        applicationId: application.id,
+        candidateName: application.candidateName,
+        candidateEmail: application.candidateEmail,
+        jobTitle: application.jobPosition.title,
+        round: createDto.round,
+        interviewDate: scheduledDateObj ? scheduledDateObj.toLocaleDateString() : 'TBD',
+        interviewTime: scheduledTimeObj ? scheduledTimeObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'TBD',
+        interviewMode: createDto.mode || 'ONLINE',
+        meetingUrl: createDto.meetingUrl,
+        location: createDto.location,
+        sentById: userId,
+      });
+    } catch (error) {
+      console.error('Interview invitation email could not be sent:', error);
+    }
 
     return interview;
   }
@@ -397,6 +420,24 @@ export class InterviewsService {
         },
       },
     });
+
+    if (status === InterviewStatus.CANCELLED) {
+      try {
+        await this.emailsService.notifyInterviewCancelled({
+          applicationId: interview.applicationId,
+          candidateName: interview.application.candidateName,
+          candidateEmail: interview.application.candidateEmail,
+          jobTitle: interview.application.jobPosition.title,
+          interviewDate: interview.scheduledDate
+            ? interview.scheduledDate.toLocaleDateString()
+            : 'the scheduled date',
+          reason,
+          sentById: userId,
+        });
+      } catch (error) {
+        console.error('Interview cancellation email could not be sent:', error);
+      }
+    }
 
     return updated;
   }

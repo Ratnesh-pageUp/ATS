@@ -4,12 +4,14 @@ import { ApplicationsController } from './applications.controller';
 import { ApplicationsService } from './applications.service';
 import { FileUploadService } from './file-upload.service';
 import { PrismaModule } from '../prisma/prisma.module';
+import { EmailsModule } from '../emails/emails.module';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 
 @Module({
   imports: [
     PrismaModule,
+    EmailsModule,
     MulterModule.register({
       storage: diskStorage({
         destination: './uploads/resumes',
