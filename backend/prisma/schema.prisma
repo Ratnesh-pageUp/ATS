@@ -79,6 +79,7 @@ model JobPosition {
   description String?           @db.Text
   requirements String?          @db.Text
   status      JobPositionStatus @default(DRAFT)
+  isUnlisted  Boolean           @default(false)
   openings    Int               @default(1)
 
   createdAt DateTime @default(now())
@@ -88,6 +89,7 @@ model JobPosition {
   applications Application[]
 
   @@index([status])
+  @@index([isUnlisted])
   @@map("job_positions")
 }
 

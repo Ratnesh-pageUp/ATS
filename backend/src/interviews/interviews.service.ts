@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailsService } from '../emails/emails.service';
 import {
@@ -133,7 +133,7 @@ export class InterviewsService {
     return interview;
   }
 
-  async findAll(query: QueryInterviewsDto) {
+  async findAll(query: QueryInterviewsDto, currentUser?: any) {
     const {
       status,
       applicationId,
@@ -146,15 +146,14 @@ export class InterviewsService {
     const skip = (page - 1) * limit;
     const where: Prisma.InterviewWhereInput = {};
 
-    if (status) {
-      where.status = status;
-    }
-
-    if (applicationId) {
-      where.applicationId = applicationId;
-    }
-
-    if (interviewerId) {
+    if (currentUser?.role === 'INTERVIEWER') {
+      const currentUserId = currentUser.id || currentUser.userId || currentUser.sub;
+      where.participants = {
+        some: {
+          userId: currentUserId,
+        },
+      };
+    } else if (interviewerId) {
       where.participants = {
         some: {
           userId: interviewerId,
@@ -257,7 +256,7 @@ export class InterviewsService {
     };
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, currentUser?: any) {
     const interview = await this.prisma.interview.findUnique({
       where: { id },
       include: {
@@ -302,6 +301,17 @@ export class InterviewsService {
 
     if (!interview) {
       throw new NotFoundException(`Interview with ID ${id} not found`);
+    }
+
+    if (currentUser?.role === 'INTERVIEWER') {
+      const currentUserId = currentUser.id || currentUser.userId || currentUser.sub;
+      const isParticipant = interview.participants.some(
+        (p) => p.userId === currentUserId,
+      );
+
+      if (!isParticipant) {
+        throw new ForbiddenException('You do not have access to this interview');
+      }
     }
 
     return interview;

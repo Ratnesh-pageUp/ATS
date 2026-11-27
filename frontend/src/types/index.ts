@@ -67,6 +67,7 @@ export interface JobPosition {
   description?: string
   requirements?: string
   status: JobPositionStatus
+  isUnlisted?: boolean
   openings: number
   createdAt: string
   updatedAt: string

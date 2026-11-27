@@ -3,6 +3,7 @@ import { Toaster } from 'sonner'
 import { AuthProvider } from './contexts/AuthContext'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { PublicRoute } from './components/PublicRoute'
+import { UserRole } from './types'
 
 // Layouts
 import { DashboardLayout } from './layouts/DashboardLayout'
@@ -53,12 +54,40 @@ function App() {
           >
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/applications" element={<ApplicationsPage />} />
+            <Route
+              path="/applications"
+              element={
+                <ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.RECRUITER]}>
+                  <ApplicationsPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/applications/:id" element={<ApplicationDetailPage />} />
             <Route path="/interviews" element={<InterviewsPage />} />
-            <Route path="/jobs" element={<JobPositionsPage />} />
-            <Route path="/email-templates" element={<EmailTemplatesPage />} />
-            <Route path="/users" element={<UsersPage />} />
+            <Route
+              path="/jobs"
+              element={
+                <ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.RECRUITER]}>
+                  <JobPositionsPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/email-templates"
+              element={
+                <ProtectedRoute allowedRoles={[UserRole.ADMIN, UserRole.RECRUITER]}>
+                  <EmailTemplatesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/users"
+              element={
+                <ProtectedRoute allowedRoles={[UserRole.ADMIN]}>
+                  <UsersPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
 

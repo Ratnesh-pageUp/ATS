@@ -10,39 +10,47 @@ import {
   Loader2,
   ArrowRight,
   Star,
+  CheckCircle2,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { analyticsApi } from '@/services/analytics'
+import { useAuth } from '@/contexts/AuthContext'
+import { UserRole } from '@/types'
 
 export function DashboardPage() {
+  const { user } = useAuth()
+  const isInterviewer = user?.role === UserRole.INTERVIEWER
+
   const { data: stats, isLoading: statsLoading } = useQuery({
-    queryKey: ['dashboard-stats'],
+    queryKey: ['dashboard-stats', user?.id],
     queryFn: analyticsApi.getDashboardStats,
   })
 
   const { data: pipeline, isLoading: pipelineLoading } = useQuery({
     queryKey: ['application-pipeline'],
     queryFn: analyticsApi.getPipeline,
+    enabled: !isInterviewer,
   })
 
   const { data: interviewMetrics } = useQuery({
-    queryKey: ['interview-metrics'],
+    queryKey: ['interview-metrics', user?.id],
     queryFn: analyticsApi.getInterviewMetrics,
   })
 
   const { data: topPositions } = useQuery({
     queryKey: ['top-positions'],
     queryFn: () => analyticsApi.getTopPositions(5),
+    enabled: !isInterviewer,
   })
 
   const { data: recentActivity } = useQuery({
-    queryKey: ['recent-activity'],
+    queryKey: ['recent-activity', user?.id],
     queryFn: () => analyticsApi.getRecentActivity(8),
   })
 
-  const isLoading = statsLoading || pipelineLoading
+  const isLoading = statsLoading || (!isInterviewer && pipelineLoading)
 
   const statusColors: Record<string, string> = {
     NEW: 'bg-blue-500',
@@ -68,7 +76,9 @@ export function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Applications</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              {isInterviewer ? 'Assigned Candidates' : 'Total Applications'}
+            </CardTitle>
             <FileText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -78,35 +88,58 @@ export function DashboardPage() {
               <>
                 <div className="text-2xl font-bold">{stats?.applications.total || 0}</div>
                 <p className="text-xs text-muted-foreground">
-                  +{stats?.applications.recent || 0} in last 7 days
+                  {isInterviewer ? 'in your interview panel' : `+${stats?.applications.recent || 0} in last 7 days`}
                 </p>
               </>
             )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Positions</CardTitle>
-            <Briefcase className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Loader2 className="h-6 w-6 animate-spin" />
-            ) : (
-              <>
-                <div className="text-2xl font-bold">{stats?.jobPositions.active || 0}</div>
-                <p className="text-xs text-muted-foreground">
-                  of {stats?.jobPositions.total || 0} total positions
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
+        {isInterviewer ? (
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Completed Interviews</CardTitle>
+              <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <Loader2 className="h-6 w-6 animate-spin" />
+              ) : (
+                <>
+                  <div className="text-2xl font-bold">{stats?.interviews?.completed ?? interviewMetrics?.completed ?? 0}</div>
+                  <p className="text-xs text-muted-foreground">
+                    of {stats?.interviews.total || 0} assigned total
+                  </p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Active Positions</CardTitle>
+              <Briefcase className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <Loader2 className="h-6 w-6 animate-spin" />
+              ) : (
+                <>
+                  <div className="text-2xl font-bold">{stats?.jobPositions.active || 0}</div>
+                  <p className="text-xs text-muted-foreground">
+                    of {stats?.jobPositions.total || 0} total positions
+                  </p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Upcoming Interviews</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              {isInterviewer ? 'My Upcoming Interviews' : 'Upcoming Interviews'}
+            </CardTitle>
             <Calendar className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -121,100 +154,116 @@ export function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Hiring Rate</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <Loader2 className="h-6 w-6 animate-spin" />
-            ) : (
-              <>
-                <div className="text-2xl font-bold">{stats?.applications.hiringRate || '0%'}</div>
-                <p className="text-xs text-muted-foreground">
-                  {stats?.timeToHire ? `Avg ${stats.timeToHire} days to hire` : 'No hires yet'}
-                </p>
-              </>
-            )}
-          </CardContent>
-        </Card>
+        {isInterviewer ? (
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Feedback Given</CardTitle>
+              <Star className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <Loader2 className="h-6 w-6 animate-spin" />
+              ) : (
+                <>
+                  <div className="text-2xl font-bold">{interviewMetrics?.completionRate || '0%'}</div>
+                  <p className="text-xs text-muted-foreground">
+                    {interviewMetrics?.averageRatings.overall ? `Avg ${interviewMetrics.averageRatings.overall}★ score` : 'Evaluations submitted'}
+                  </p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Hiring Rate</CardTitle>
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <Loader2 className="h-6 w-6 animate-spin" />
+              ) : (
+                <>
+                  <div className="text-2xl font-bold">{stats?.applications.hiringRate || '0%'}</div>
+                  <p className="text-xs text-muted-foreground">
+                    {stats?.timeToHire ? `Avg ${stats.timeToHire} days to hire` : 'No hires yet'}
+                  </p>
+                </>
+              )}
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Main Content Grid */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Application Pipeline */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">Application Pipeline</CardTitle>
-            <CardDescription>Current distribution across hiring stages</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="flex h-40 items-center justify-center">
-                <Loader2 className="h-6 w-6 animate-spin" />
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {pipeline?.map((stage) => (
-                  <div key={stage.status} className="flex items-center gap-3">
-                    <div className={`h-3 w-3 rounded-full ${statusColors[stage.status] || 'bg-gray-400'}`} />
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="font-medium">{stage.label}</span>
-                        <span className="text-muted-foreground">{stage.count}</span>
-                      </div>
-                      <div className="mt-1 h-2 rounded-full bg-muted">
+      <div className={`grid gap-6 ${isInterviewer ? 'grid-cols-1 lg:grid-cols-2' : 'lg:grid-cols-3'}`}>
+        {/* Application Pipeline (Admins/Recruiters only) */}
+        {!isInterviewer && (
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle className="text-base font-semibold">Application Pipeline</CardTitle>
+              <CardDescription>Current distribution across hiring stages</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="flex h-40 items-center justify-center">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {pipeline?.map((stage) => (
+                    <div key={stage.status} className="flex items-center gap-3">
+                      <div className="w-28 text-xs font-medium truncate">{stage.label}</div>
+                      <div className="flex-1 h-3 rounded-full bg-muted overflow-hidden">
                         <div
-                          className={`h-2 rounded-full ${statusColors[stage.status] || 'bg-gray-400'}`}
+                          className={`h-full rounded-full transition-all duration-500 ${
+                            statusColors[stage.status] || 'bg-primary'
+                          }`}
                           style={{
                             width: `${
-                              stats?.applications.total
-                                ? (stage.count / stats.applications.total) * 100
+                              stats?.applications.total && stats.applications.total > 0
+                                ? Math.max((stage.count / stats.applications.total) * 100, stage.count > 0 ? 4 : 0)
                                 : 0
                             }%`,
                           }}
                         />
                       </div>
+                      <div className="w-10 text-right text-xs font-semibold">{stage.count}</div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        )}
 
-        {/* Top Positions */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base font-semibold">Top Positions</CardTitle>
-            <CardDescription>Most applications received</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {!topPositions || topPositions.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-6">No positions yet</p>
-            ) : (
-              <div className="space-y-3">
-                {topPositions.map((pos, idx) => (
-                  <div key={pos.id} className="flex items-center justify-between text-sm">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-muted-foreground w-4">{idx + 1}</span>
-                      <div>
-                        <div className="font-medium truncate max-w-[140px]">{pos.title}</div>
-                        {pos.department && (
-                          <div className="text-[11px] text-muted-foreground">{pos.department}</div>
-                        )}
-                      </div>
+        {/* Top Job Positions (Admins/Recruiters only) */}
+        {!isInterviewer && (
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-semibold">Top Positions</CardTitle>
+                <CardDescription>By applications count</CardDescription>
+              </div>
+              <Link to="/jobs" className="text-xs text-primary hover:underline flex items-center gap-1">
+                View all <ArrowRight className="h-3 w-3" />
+              </Link>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="divide-y">
+                {topPositions?.map((position) => (
+                  <div key={position.id} className="flex items-center justify-between px-6 py-3">
+                    <div className="space-y-0.5">
+                      <p className="text-sm font-medium">{position.title}</p>
+                      <p className="text-xs text-muted-foreground">{position.department || 'General'}</p>
                     </div>
-                    <Badge variant="secondary" className="text-xs">
-                      {pos.applications} apps
-                    </Badge>
+                    <Badge variant="secondary">{position.applications} applicants</Badge>
                   </div>
                 ))}
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Bottom Section */}
@@ -223,8 +272,12 @@ export function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
-              <CardTitle className="text-base font-semibold">Interview Metrics</CardTitle>
-              <CardDescription>Performance and feedback summary</CardDescription>
+              <CardTitle className="text-base font-semibold">
+                {isInterviewer ? 'My Interview Performance' : 'Interview Metrics'}
+              </CardTitle>
+              <CardDescription>
+                {isInterviewer ? 'Your evaluation and interview stats' : 'Performance and feedback summary'}
+              </CardDescription>
             </div>
             <Link to="/interviews">
               <Button variant="ghost" size="sm" className="gap-1 text-xs">
@@ -236,7 +289,9 @@ export function DashboardPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
                 <div className="text-2xl font-bold">{interviewMetrics?.total || 0}</div>
-                <p className="text-xs text-muted-foreground">Total Scheduled</p>
+                <p className="text-xs text-muted-foreground">
+                  {isInterviewer ? 'Assigned Interviews' : 'Total Scheduled'}
+                </p>
               </div>
               <div className="space-y-1">
                 <div className="text-2xl font-bold">{interviewMetrics?.completed || 0}</div>
@@ -264,7 +319,9 @@ export function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle className="text-base font-semibold">Recent Activity</CardTitle>
-              <CardDescription>Latest updates across all applications</CardDescription>
+              <CardDescription>
+                {isInterviewer ? 'Latest updates on your assigned candidates' : 'Latest updates across all applications'}
+              </CardDescription>
             </div>
           </CardHeader>
           <CardContent className="p-0">
@@ -275,7 +332,7 @@ export function DashboardPage() {
                 {recentActivity.map((activity) => (
                   <Link
                     key={activity.id}
-                    to={`/applications/${activity.candidate.referenceNumber}`}
+                    to={`/applications/${activity.candidate.id || activity.candidate.referenceNumber}`}
                     className="flex items-start gap-3 px-6 py-3 hover:bg-muted/50 transition-colors"
                   >
                     <div className="flex-1 min-w-0">
@@ -299,30 +356,57 @@ export function DashboardPage() {
           <CardTitle className="text-base font-semibold">Quick Actions</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
-          <Link to="/jobs">
-            <Button variant="outline" size="sm" className="gap-1.5">
-              <Briefcase className="h-4 w-4" />
-              Manage Positions
-            </Button>
-          </Link>
-          <Link to="/applications">
-            <Button variant="outline" size="sm" className="gap-1.5">
-              <FileText className="h-4 w-4" />
-              View Applications
-            </Button>
-          </Link>
-          <Link to="/interviews">
-            <Button variant="outline" size="sm" className="gap-1.5">
-              <Calendar className="h-4 w-4" />
-              Schedule Interview
-            </Button>
-          </Link>
-          <Link to="/email-templates">
-            <Button variant="outline" size="sm" className="gap-1.5">
-              <Users className="h-4 w-4" />
-              Email Templates
-            </Button>
-          </Link>
+          {isInterviewer ? (
+            <>
+              <Link to="/interviews">
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <Calendar className="h-4 w-4" />
+                  My Assigned Interviews
+                </Button>
+              </Link>
+              <Link to="/settings">
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <Users className="h-4 w-4" />
+                  Account & Settings
+                </Button>
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/jobs">
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <Briefcase className="h-4 w-4" />
+                  Manage Positions
+                </Button>
+              </Link>
+              <Link to="/applications">
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <FileText className="h-4 w-4" />
+                  View Applications
+                </Button>
+              </Link>
+              <Link to="/interviews">
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <Calendar className="h-4 w-4" />
+                  Schedule Interview
+                </Button>
+              </Link>
+              <Link to="/email-templates">
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <Users className="h-4 w-4" />
+                  Email Templates
+                </Button>
+              </Link>
+              {user?.role === UserRole.ADMIN && (
+                <Link to="/users">
+                  <Button variant="outline" size="sm" className="gap-1.5">
+                    <Users className="h-4 w-4" />
+                    Manage Staff
+                  </Button>
+                </Link>
+              )}
+            </>
+          )}
         </CardContent>
       </Card>
     </div>

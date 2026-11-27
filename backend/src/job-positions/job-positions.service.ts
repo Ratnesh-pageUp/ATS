@@ -108,10 +108,13 @@ export class JobPositionsService {
     });
   }
 
-  // Get active job positions for public application form
+  // Get active job positions for public application form (exclude unlisted)
   async findActivePositions() {
     return this.prisma.jobPosition.findMany({
-      where: { status: JobPositionStatus.ACTIVE },
+      where: {
+        status: JobPositionStatus.ACTIVE,
+        isUnlisted: false,
+      },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,

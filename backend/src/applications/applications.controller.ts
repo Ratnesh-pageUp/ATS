@@ -16,7 +16,13 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger';
 import { ApplicationsService } from './applications.service';
-import { CreateApplicationDto, QueryApplicationsDto, CreateNoteDto, UpdateNoteDto } from './dto';
+import {
+  CreateApplicationDto,
+  CreateDirectApplicationDto,
+  QueryApplicationsDto,
+  CreateNoteDto,
+  UpdateNoteDto,
+} from './dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -66,13 +72,29 @@ export class ApplicationsController {
     return this.applicationsService.create(createDto, resume);
   }
 
+  @Post('direct')
+  @Roles(UserRole.ADMIN, UserRole.RECRUITER)
+  @ApiBearerAuth()
+  @UseInterceptors(FileInterceptor('resume'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Add a candidate directly without public job posting' })
+  @ApiResponse({ status: 201, description: 'Direct application created successfully' })
+  async createDirect(
+    @Body() dto: CreateDirectApplicationDto,
+    @UploadedFile() resume: Express.Multer.File,
+    @Request() req: any,
+  ) {
+    const userId = req.user?.sub || req.user?.userId;
+    return this.applicationsService.createDirectApplication(dto, resume, userId);
+  }
+
   @Get()
   @Roles(UserRole.ADMIN, UserRole.RECRUITER, UserRole.INTERVIEWER)
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get all applications with filters' })
   @ApiResponse({ status: 200, description: 'Applications retrieved successfully' })
-  findAll(@Query() query: QueryApplicationsDto) {
-    return this.applicationsService.findAll(query);
+  findAll(@Query() query: QueryApplicationsDto, @Request() req: any) {
+    return this.applicationsService.findAll(query, req.user);
   }
 
   @Get('statistics')
@@ -90,8 +112,8 @@ export class ApplicationsController {
   @ApiOperation({ summary: 'Get application by ID' })
   @ApiResponse({ status: 200, description: 'Application retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Application not found' })
-  findOne(@Param('id') id: string) {
-    return this.applicationsService.findOne(id);
+  findOne(@Param('id') id: string, @Request() req: any) {
+    return this.applicationsService.findOne(id, req.user);
   }
 
   @Patch(':id/status')
@@ -131,8 +153,8 @@ export class ApplicationsController {
   @ApiOperation({ summary: 'Get resume download URL' })
   @ApiResponse({ status: 200, description: 'Resume URL retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Application or resume not found' })
-  async getResumeUrl(@Param('id') id: string) {
-    const url = await this.applicationsService.getResumeUrl(id);
+  async getResumeUrl(@Param('id') id: string, @Request() req: any) {
+    const url = await this.applicationsService.getResumeUrl(id, req.user);
     return { url };
   }
 
@@ -149,7 +171,7 @@ export class ApplicationsController {
     @Request() req: any,
   ) {
     const userId = req.user?.sub || req.user?.userId;
-    return this.applicationsService.addNote(id, userId, createNoteDto.content);
+    return this.applicationsService.addNote(id, userId, createNoteDto.content, req.user);
   }
 
   @Get(':id/notes')
@@ -158,8 +180,8 @@ export class ApplicationsController {
   @ApiOperation({ summary: 'Get all notes for an application' })
   @ApiResponse({ status: 200, description: 'Notes retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Application not found' })
-  async getNotes(@Param('id') id: string) {
-    return this.applicationsService.getNotes(id);
+  async getNotes(@Param('id') id: string, @Request() req: any) {
+    return this.applicationsService.getNotes(id, req.user);
   }
 
   @Patch('notes/:noteId')

@@ -6,7 +6,73 @@ import { ApplicationStatus, InterviewStatus } from '@prisma/client';
 export class AnalyticsService {
   constructor(private prisma: PrismaService) {}
 
-  async getDashboardStats() {
+  async getDashboardStats(currentUser?: any) {
+    if (currentUser?.role === 'INTERVIEWER') {
+      const currentUserId = currentUser.id || currentUser.userId || currentUser.sub;
+
+      const [assignedInterviews, completedInterviews, upcomingInterviews, assignedApplications] =
+        await Promise.all([
+          this.prisma.interview.count({
+            where: {
+              participants: {
+                some: { userId: currentUserId },
+              },
+            },
+          }),
+          this.prisma.interview.count({
+            where: {
+              participants: {
+                some: { userId: currentUserId },
+              },
+              status: InterviewStatus.COMPLETED,
+            },
+          }),
+          this.prisma.interview.count({
+            where: {
+              participants: {
+                some: { userId: currentUserId },
+              },
+              scheduledDate: {
+                gte: new Date(),
+                lte: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+              },
+              status: { in: [InterviewStatus.SCHEDULED, InterviewStatus.RESCHEDULED] },
+            },
+          }),
+          this.prisma.application.count({
+            where: {
+              interviews: {
+                some: {
+                  participants: {
+                    some: { userId: currentUserId },
+                  },
+                },
+              },
+            },
+          }),
+        ]);
+
+      return {
+        applications: {
+          total: assignedApplications,
+          recent: 0,
+          byStatus: {},
+          hiringRate: '0',
+        },
+        jobPositions: {
+          total: 0,
+          active: 0,
+        },
+        interviews: {
+          total: assignedInterviews,
+          upcoming: upcomingInterviews,
+          completed: completedInterviews,
+          byStatus: {},
+        },
+        timeToHire: null,
+      };
+    }
+
     const [
       totalApplications,
       applicationsByStatus,
@@ -226,7 +292,51 @@ export class AnalyticsService {
       .sort((a, b) => a.month.localeCompare(b.month));
   }
 
-  async getInterviewMetrics() {
+  async getInterviewMetrics(currentUser?: any) {
+    if (currentUser?.role === 'INTERVIEWER') {
+      const currentUserId = currentUser.id || currentUser.userId || currentUser.sub;
+      const [total, completed, avgRating] = await Promise.all([
+        this.prisma.interview.count({
+          where: {
+            participants: {
+              some: { userId: currentUserId },
+            },
+          },
+        }),
+        this.prisma.interview.count({
+          where: {
+            participants: {
+              some: { userId: currentUserId },
+            },
+            status: InterviewStatus.COMPLETED,
+          },
+        }),
+        this.prisma.interviewFeedback.aggregate({
+          where: {
+            reviewerId: currentUserId,
+          },
+          _avg: {
+            overallRating: true,
+            technicalRating: true,
+            communicationRating: true,
+            problemSolvingRating: true,
+          },
+        }),
+      ]);
+
+      return {
+        total,
+        completed,
+        completionRate: total > 0 ? `${((completed / total) * 100).toFixed(1)}%` : '0%',
+        averageRatings: {
+          overall: avgRating._avg.overallRating?.toFixed(1) || null,
+          technical: avgRating._avg.technicalRating?.toFixed(1) || null,
+          communication: avgRating._avg.communicationRating?.toFixed(1) || null,
+          problemSolving: avgRating._avg.problemSolvingRating?.toFixed(1) || null,
+        },
+      };
+    }
+
     const [total, completed, avgRating] = await Promise.all([
       // Total interviews
       this.prisma.interview.count(),
@@ -286,8 +396,23 @@ export class AnalyticsService {
     }));
   }
 
-  async getRecentActivity(limit: number = 10) {
+  async getRecentActivity(limit: number = 10, currentUser?: any) {
+    const where: any = {};
+    if (currentUser?.role === 'INTERVIEWER') {
+      const currentUserId = currentUser.id || currentUser.userId || currentUser.sub;
+      where.application = {
+        interviews: {
+          some: {
+            participants: {
+              some: { userId: currentUserId },
+            },
+          },
+        },
+      };
+    }
+
     const activities = await this.prisma.applicationActivity.findMany({
+      where,
       take: limit,
       orderBy: {
         createdAt: 'desc',
@@ -317,10 +442,12 @@ export class AnalyticsService {
 
     return activities.map((activity) => ({
       id: activity.id,
+      applicationId: activity.application.id,
       type: activity.type,
       description: activity.description,
       createdAt: activity.createdAt,
       candidate: {
+        id: activity.application.id,
         name: activity.application.candidateName,
         referenceNumber: activity.application.referenceNumber,
         jobTitle: activity.application.jobPosition.title,

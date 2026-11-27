@@ -318,45 +318,47 @@ This roadmap outlines the phased development approach for the ATS Recruitment Ma
 
 ---
 
-## 👥 Phase 8: User Management, Granular RBAC & Direct Applications (PLANNED)
+## ✅ Phase 8: User Management, Granular RBAC & Direct Applications (COMPLETED)
 
 **Goal**: Complete admin user administration, strict role-based access control, settings/profile management, and direct candidate applications with unlisted/confidential jobs.
 
 *Full specification*: see [`docs/RBAC-AND-DIRECT-APPLICATIONS-SPEC.md`](./RBAC-AND-DIRECT-APPLICATIONS-SPEC.md).
 
 ### Backend Tasks
-- [ ] User management API (Admin only)
-  - [ ] `POST /api/users` — Create staff account with role (`ADMIN`, `RECRUITER`, `INTERVIEWER`)
-  - [ ] `PATCH /api/users/:id` — Update staff profile, role, and status
-  - [ ] `PATCH /api/users/:id/password` — Admin reset password
-  - [ ] `DELETE /api/users/:id` — Soft-deactivate user account
-- [ ] Self profile & password management
-  - [ ] `PATCH /api/auth/profile` — Update own name & phone
-  - [ ] `PATCH /api/auth/change-password` — Change password with current password verification
-- [ ] Role-based data scoping
-  - [ ] Restrict `INTERVIEWER` role in `InterviewsService` to only assigned interviews
-  - [ ] Restrict `INTERVIEWER` candidate viewing to assigned interview candidates only
-- [ ] Direct candidate applications & unlisted jobs
-  - [ ] Add `isUnlisted` boolean flag to `JobPosition` schema
-  - [ ] Exclude `isUnlisted: true` positions from public `/apply` careers page
-  - [ ] `POST /api/applications/direct` endpoint to create candidate application without a public job posting
+- [x] User management API (Admin only)
+  - [x] `POST /api/users` — Create staff account with role (`ADMIN`, `RECRUITER`, `INTERVIEWER`)
+  - [x] `PATCH /api/users/:id` — Update staff profile, role, and status
+  - [x] `PATCH /api/users/:id/password` — Admin reset password
+  - [x] `DELETE /api/users/:id` — Soft-deactivate user account
+- [x] Self profile & password management
+  - [x] `PATCH /api/auth/profile` — Update own name & phone
+  - [x] `PATCH /api/auth/change-password` — Change password with current password verification
+- [x] Role-based data scoping
+  - [x] Restrict `INTERVIEWER` role in `InterviewsService` to only assigned interviews
+  - [x] Restrict `INTERVIEWER` candidate viewing to assigned interview candidates only
+- [x] Direct candidate applications & unlisted jobs
+  - [x] Add `isUnlisted` boolean flag to `JobPosition` schema
+  - [x] Exclude `isUnlisted: true` positions from public `/apply` careers page
+  - [x] `POST /api/applications/direct` endpoint to create candidate application without a public job posting
 
 ### Frontend Tasks
-- [ ] Role-based navigation & route protection
-  - [ ] Filter sidebar navigation based on `user.role` (Admin vs. Recruiter vs. Interviewer)
-  - [ ] Protect `/users`, `/jobs`, and `/email-templates` from unauthorized roles
-- [ ] User management page (`/users`)
-  - [ ] Staff list table with role & status filters
-  - [ ] "Add Staff Member" modal
-  - [ ] "Edit Role & Status" modal
-  - [ ] "Reset Password" modal
-- [ ] Settings page (`/settings`)
-  - [ ] "My Profile" tab with personal details and password change form
-  - [ ] "Company Settings" tab for Admins
-- [ ] Direct application feature (`/applications`)
-  - [ ] "+ Add Candidate" button on Applications page
-  - [ ] Modal supporting candidate info, resume upload, and unlisted/confidential job creation
-  - [ ] Direct interview scheduling for unlisted candidates
+- [x] Role-based navigation & route protection
+  - [x] Filter sidebar navigation based on `user.role` (Admin vs. Recruiter vs. Interviewer)
+  - [x] Protect `/users`, `/jobs`, and `/email-templates` from unauthorized roles
+- [x] User management page (`/users`)
+  - [x] Staff list table with role & status filters
+  - [x] "Add Staff Member" modal
+  - [x] "Edit Role & Status" modal
+  - [x] "Reset Password" modal
+- [x] Settings page (`/settings`)
+  - [x] "My Profile" tab with personal details and password change form
+  - [x] "Company Settings" tab for Admins
+- [x] Direct application feature (`/applications`)
+  - [x] "+ Add Candidate Directly" button on Applications page
+  - [x] Modal supporting candidate info, resume upload, and unlisted/confidential job creation
+  - [x] Direct interview scheduling for unlisted candidates
+
+**Build Verification**: ✅ Both backend (`nest build`) and frontend (`tsc && vite build`) compile with 0 errors
 
 ---
 

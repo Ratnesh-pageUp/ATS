@@ -1,5 +1,6 @@
 import { Outlet, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
+import { UserRole } from '@/types'
 import { cn } from '@/lib/utils'
 import {
   LayoutDashboard,
@@ -10,21 +11,82 @@ import {
   Users,
   Settings,
   LogOut,
+  Shield,
+  UserCheck,
+  UserCog,
 } from 'lucide-react'
 
-const navigation = [
-  { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'Applications', href: '/applications', icon: FileText },
-  { name: 'Interviews', href: '/interviews', icon: Calendar },
-  { name: 'Job Positions', href: '/jobs', icon: Briefcase },
-  { name: 'Email Templates', href: '/email-templates', icon: Mail },
-  { name: 'Users', href: '/users', icon: Users },
-  { name: 'Settings', href: '/settings', icon: Settings },
+// Define navigation items with required roles
+const navigationItems = [
+  {
+    name: 'Dashboard',
+    href: '/dashboard',
+    icon: LayoutDashboard,
+    roles: [UserRole.ADMIN, UserRole.RECRUITER, UserRole.INTERVIEWER]
+  },
+  {
+    name: 'Applications',
+    href: '/applications',
+    icon: FileText,
+    roles: [UserRole.ADMIN, UserRole.RECRUITER]
+  },
+  {
+    name: 'Interviews',
+    href: '/interviews',
+    icon: Calendar,
+    roles: [UserRole.ADMIN, UserRole.RECRUITER, UserRole.INTERVIEWER]
+  },
+  {
+    name: 'Job Positions',
+    href: '/jobs',
+    icon: Briefcase,
+    roles: [UserRole.ADMIN, UserRole.RECRUITER]
+  },
+  {
+    name: 'Email Templates',
+    href: '/email-templates',
+    icon: Mail,
+    roles: [UserRole.ADMIN, UserRole.RECRUITER]
+  },
+  {
+    name: 'Users',
+    href: '/users',
+    icon: Users,
+    roles: [UserRole.ADMIN]
+  },
+  {
+    name: 'Settings',
+    href: '/settings',
+    icon: Settings,
+    roles: [UserRole.ADMIN, UserRole.RECRUITER, UserRole.INTERVIEWER]
+  },
 ]
+
+// Get user-friendly role label
+const getRoleLabel = (role: UserRole) => {
+  switch (role) {
+    case UserRole.ADMIN:
+      return { label: 'Administrator', icon: Shield, color: 'text-red-600 bg-red-50' }
+    case UserRole.RECRUITER:
+      return { label: 'Recruiter', icon: UserCheck, color: 'text-blue-600 bg-blue-50' }
+    case UserRole.INTERVIEWER:
+      return { label: 'Interviewer', icon: UserCog, color: 'text-green-600 bg-green-50' }
+    default:
+      return { label: 'User', icon: UserCog, color: 'text-gray-600 bg-gray-50' }
+  }
+}
 
 export function DashboardLayout() {
   const location = useLocation()
   const { user, logout } = useAuth()
+
+  // Filter navigation based on user role
+  const filteredNavigation = navigationItems.filter(item =>
+    item.roles.includes(user?.role as UserRole)
+  )
+
+  // Get role information for display
+  const roleInfo = user ? getRoleLabel(user.role) : null
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -34,8 +96,9 @@ export function DashboardLayout() {
           <h1 className="text-xl font-bold">ATS Recruitment</h1>
         </div>
         <nav className="flex-1 space-y-1 px-3 py-4">
-          {navigation.map((item) => {
-            const isActive = location.pathname === item.href
+          {filteredNavigation.map((item) => {
+            const isActive = location.pathname === item.href ||
+              (item.href !== '/dashboard' && location.pathname.startsWith(item.href))
             return (
               <Link
                 key={item.name}
@@ -56,14 +119,22 @@ export function DashboardLayout() {
         <div className="border-t p-4">
           <div className="mb-3 flex items-center gap-3 px-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-foreground">
-              {user?.firstName[0]}
-              {user?.lastName[0]}
+              {user?.firstName?.[0] || 'U'}
+              {user?.lastName?.[0] || ''}
             </div>
             <div className="flex-1 text-sm">
               <p className="font-medium">
                 {user?.firstName} {user?.lastName}
               </p>
-              <p className="text-xs text-muted-foreground">{user?.role}</p>
+              {roleInfo && (
+                <div className={cn(
+                  "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium mt-1",
+                  roleInfo.color
+                )}>
+                  <roleInfo.icon className="h-3 w-3" />
+                  {roleInfo.label}
+                </div>
+              )}
             </div>
           </div>
           <button
@@ -80,8 +151,9 @@ export function DashboardLayout() {
       <div className="flex flex-1 flex-col overflow-hidden">
         <header className="flex h-16 items-center border-b bg-card px-6">
           <h2 className="text-lg font-semibold">
-            {navigation.find((item) => item.href === location.pathname)?.name ||
-              'Dashboard'}
+            {filteredNavigation.find((item) =>
+              item.href === location.pathname || location.pathname.startsWith(item.href)
+            )?.name || 'Dashboard'}
           </h2>
         </header>
         <main className="flex-1 overflow-y-auto bg-background p-6">

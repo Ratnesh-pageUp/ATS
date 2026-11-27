@@ -14,6 +14,7 @@ export interface DashboardStats {
   interviews: {
     total: number
     upcoming: number
+    completed?: number
     byStatus: Record<string, number>
   }
   timeToHire: number | null
@@ -54,10 +55,12 @@ export interface TopPosition {
 
 export interface RecentActivity {
   id: string
+  applicationId?: string
   type: string
   description: string
   createdAt: string
   candidate: {
+    id?: string
     name: string
     referenceNumber: string
     jobTitle: string

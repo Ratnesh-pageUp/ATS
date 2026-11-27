@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsEnum, IsInt, Min, MaxLength } from 'class-validator';
+import { IsString, IsOptional, IsEnum, IsInt, Min, MaxLength, IsBoolean } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { JobPositionStatus } from '@prisma/client';
 
@@ -40,6 +40,11 @@ export class CreateJobPositionDto {
   @IsOptional()
   @IsEnum(JobPositionStatus)
   status?: JobPositionStatus;
+
+  @ApiPropertyOptional({ example: false, default: false })
+  @IsOptional()
+  @IsBoolean()
+  isUnlisted?: boolean;
 
   @ApiPropertyOptional({ example: 2, default: 1 })
   @IsOptional()

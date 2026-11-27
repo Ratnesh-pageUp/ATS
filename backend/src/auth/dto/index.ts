@@ -46,3 +46,29 @@ export class RefreshTokenDto {
   @IsString()
   refreshToken: string;
 }
+
+export class UpdateProfileDto {
+  @ApiProperty({ example: 'John' })
+  @IsString()
+  firstName: string;
+
+  @ApiProperty({ example: 'Doe' })
+  @IsString()
+  lastName: string;
+
+  @ApiProperty({ example: '+1 555-0123', required: false })
+  @IsString()
+  @IsOptional()
+  phone?: string;
+}
+
+export class ChangePasswordDto {
+  @ApiProperty({ example: 'CurrentPassword123!' })
+  @IsString()
+  currentPassword: string;
+
+  @ApiProperty({ example: 'NewPassword123!', minLength: 8 })
+  @IsString()
+  @MinLength(8)
+  newPassword: string;
+}

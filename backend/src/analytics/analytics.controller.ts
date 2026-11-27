@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
 import { AnalyticsService } from './analytics.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -17,8 +17,8 @@ export class AnalyticsController {
   @Roles(UserRole.ADMIN, UserRole.RECRUITER, UserRole.INTERVIEWER)
   @ApiOperation({ summary: 'Get dashboard statistics' })
   @ApiResponse({ status: 200, description: 'Dashboard stats retrieved successfully' })
-  getDashboardStats() {
-    return this.analyticsService.getDashboardStats();
+  getDashboardStats(@Request() req: any) {
+    return this.analyticsService.getDashboardStats(req.user);
   }
 
   @Get('pipeline')
@@ -41,8 +41,8 @@ export class AnalyticsController {
   @Roles(UserRole.ADMIN, UserRole.RECRUITER, UserRole.INTERVIEWER)
   @ApiOperation({ summary: 'Get interview metrics' })
   @ApiResponse({ status: 200, description: 'Interview metrics retrieved successfully' })
-  getInterviewMetrics() {
-    return this.analyticsService.getInterviewMetrics();
+  getInterviewMetrics(@Request() req: any) {
+    return this.analyticsService.getInterviewMetrics(req.user);
   }
 
   @Get('top-positions')
@@ -57,7 +57,7 @@ export class AnalyticsController {
   @Roles(UserRole.ADMIN, UserRole.RECRUITER, UserRole.INTERVIEWER)
   @ApiOperation({ summary: 'Get recent activity feed' })
   @ApiResponse({ status: 200, description: 'Recent activity retrieved successfully' })
-  getRecentActivity(@Query('limit') limit?: number) {
-    return this.analyticsService.getRecentActivity(limit || 10);
+  getRecentActivity(@Query('limit') limit?: number, @Request() req?: any) {
+    return this.analyticsService.getRecentActivity(limit || 10, req?.user);
   }
 }

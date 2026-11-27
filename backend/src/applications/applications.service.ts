@@ -1,7 +1,7 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailsService } from '../emails/emails.service';
-import { CreateApplicationDto, QueryApplicationsDto } from './dto';
+import { CreateApplicationDto, CreateDirectApplicationDto, QueryApplicationsDto } from './dto';
 import { FileUploadService } from './file-upload.service';
 import { ApplicationStatus, Prisma, ActivityType } from '@prisma/client';
 
@@ -102,7 +102,95 @@ export class ApplicationsService {
     return application;
   }
 
-  async findAll(query: QueryApplicationsDto) {
+  async createDirectApplication(
+    createDto: CreateDirectApplicationDto,
+    resumeFile?: Express.Multer.File,
+    currentUserId?: string,
+  ) {
+    let finalJobPositionId = createDto.jobPositionId;
+
+    if (!finalJobPositionId) {
+      if (!createDto.unlistedJobTitle || createDto.unlistedJobTitle.trim() === '') {
+        throw new BadRequestException(
+          'Either select an existing job position or provide an unlisted/confidential job title',
+        );
+      }
+
+      // Automatically create the unlisted / confidential job position
+      const newJob = await this.prisma.jobPosition.create({
+        data: {
+          title: createDto.unlistedJobTitle.trim(),
+          department: createDto.unlistedDepartment || 'General',
+          status: 'ACTIVE',
+          isUnlisted: true,
+          openings: 1,
+        },
+      });
+      finalJobPositionId = newJob.id;
+    } else {
+      // Verify chosen job position exists
+      const job = await this.prisma.jobPosition.findUnique({
+        where: { id: finalJobPositionId },
+      });
+      if (!job) {
+        throw new NotFoundException('Selected job position not found');
+      }
+    }
+
+    const referenceNumber = this.generateReferenceNumber();
+
+    const application = await this.prisma.application.create({
+      data: {
+        referenceNumber,
+        jobPositionId: finalJobPositionId,
+        candidateName: createDto.candidateName,
+        candidateEmail: createDto.candidateEmail.toLowerCase(),
+        candidatePhone: createDto.candidatePhone,
+        portfolioUrl: createDto.portfolioUrl,
+        yearsExperience: createDto.yearsExperience,
+        status: ApplicationStatus.NEW,
+        resume: resumeFile
+          ? {
+              create: await this.fileUploadService.saveFile(resumeFile),
+            }
+          : undefined,
+        notes: createDto.notes
+          ? {
+              create: {
+                content: createDto.notes,
+                authorId: currentUserId!,
+              },
+            }
+          : undefined,
+        activities: {
+          create: {
+            type: ActivityType.APPLICATION_SUBMITTED,
+            description: `Candidate added directly by staff`,
+            performedById: currentUserId,
+          },
+        },
+      },
+      include: {
+        jobPosition: true,
+        resume: true,
+        notes: {
+          include: {
+            author: {
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return application;
+  }
+
+  async findAll(query: QueryApplicationsDto, currentUser?: any) {
     const {
       page = 1,
       limit = 10,
@@ -118,16 +206,22 @@ export class ApplicationsService {
     // Build where clause
     const where: Prisma.ApplicationWhereInput = {};
 
-    if (status) {
-      where.status = status;
-    }
-
-    if (jobPositionId) {
-      where.jobPositionId = jobPositionId;
-    }
-
-    if (assignedReviewerId) {
-      where.assignedReviewerId = assignedReviewerId;
+    // Restrict INTERVIEWER role to only candidates they are interviewing
+    if (currentUser?.role === 'INTERVIEWER') {
+      const currentUserId = currentUser.id || currentUser.userId || currentUser.sub;
+      where.interviews = {
+        some: {
+          participants: {
+            some: {
+              userId: currentUserId,
+            },
+          },
+        },
+      };
+    } else {
+      if (assignedReviewerId) {
+        where.assignedReviewerId = assignedReviewerId;
+      }
     }
 
     if (search) {
@@ -185,9 +279,14 @@ export class ApplicationsService {
     };
   }
 
-  async findOne(id: string) {
-    const application = await this.prisma.application.findUnique({
-      where: { id },
+  async findOne(id: string, currentUser?: any) {
+    const application = await this.prisma.application.findFirst({
+      where: {
+        OR: [
+          { id },
+          { referenceNumber: id },
+        ],
+      },
       include: {
         jobPosition: true,
         assignedReviewer: {
@@ -264,6 +363,18 @@ export class ApplicationsService {
       throw new NotFoundException(`Application with ID ${id} not found`);
     }
 
+    if (currentUser?.role === 'INTERVIEWER') {
+      const currentUserId = currentUser.id || currentUser.userId || currentUser.sub;
+      const isAssignedReviewer = application.assignedReviewerId === currentUserId;
+      const isParticipant = application.interviews.some((interview) =>
+        interview.participants.some((p) => p.userId === currentUserId),
+      );
+
+      if (!isAssignedReviewer && !isParticipant) {
+        throw new ForbiddenException('You do not have permission to view this application');
+      }
+    }
+
     return application;
   }
 
@@ -277,7 +388,7 @@ export class ApplicationsService {
 
     // Update application status and create activity log
     return this.prisma.application.update({
-      where: { id },
+      where: { id: application.id },
       data: {
         status,
         statusHistory: {
@@ -285,15 +396,17 @@ export class ApplicationsService {
             fromStatus: application.status,
             toStatus: status,
             changedById: userId,
-            reason,
+            reason: reason?.trim() || undefined,
           },
         },
         activities: {
           create: {
             type: ActivityType.STATUS_CHANGED,
-            description: `Status changed from ${application.status} to ${status}`,
+            description: reason && reason.trim()
+              ? `Status changed from ${application.status} to ${status} (Reason: ${reason.trim()})`
+              : `Status changed from ${application.status} to ${status}`,
             performedById: userId,
-            metadata: { reason },
+            metadata: reason && reason.trim() ? { reason: reason.trim() } : undefined,
           },
         },
       },
@@ -339,15 +452,8 @@ export class ApplicationsService {
     });
   }
 
-  async getResumeUrl(applicationId: string): Promise<string> {
-    const application = await this.prisma.application.findUnique({
-      where: { id: applicationId },
-      include: { resume: true },
-    });
-
-    if (!application) {
-      throw new NotFoundException('Application not found');
-    }
+  async getResumeUrl(applicationId: string, currentUser?: any): Promise<string> {
+    const application = await this.findOne(applicationId, currentUser);
 
     if (!application.resume) {
       throw new NotFoundException('Resume not found for this application');
@@ -386,8 +492,8 @@ export class ApplicationsService {
   }
 
   // Notes Management
-  async addNote(applicationId: string, authorId: string, content: string) {
-    const application = await this.findOne(applicationId);
+  async addNote(applicationId: string, authorId: string, content: string, currentUser?: any) {
+    await this.findOne(applicationId, currentUser);
 
     return this.prisma.applicationNote.create({
       data: {
@@ -408,8 +514,8 @@ export class ApplicationsService {
     });
   }
 
-  async getNotes(applicationId: string) {
-    await this.findOne(applicationId); // Verify application exists
+  async getNotes(applicationId: string, currentUser?: any) {
+    await this.findOne(applicationId, currentUser); // Verify application exists and permissions
 
     return this.prisma.applicationNote.findMany({
       where: { applicationId },

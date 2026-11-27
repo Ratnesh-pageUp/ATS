@@ -28,6 +28,19 @@ export interface CreateApplicationPayload {
   resume: File
 }
 
+export interface CreateDirectApplicationPayload {
+  candidateName: string
+  candidateEmail: string
+  candidatePhone: string
+  yearsExperience: number
+  portfolioUrl?: string
+  jobPositionId?: string
+  unlistedJobTitle?: string
+  unlistedDepartment?: string
+  notes?: string
+  resume?: File
+}
+
 export interface ApplicationStats {
   total: number
   byStatus: {
@@ -65,6 +78,38 @@ export const applicationsApi = {
   getAll: async (params?: QueryApplicationsParams) => {
     const response = await api.get<PaginatedResponse<Application>>('/applications', {
       params,
+    })
+    return response.data
+  },
+
+  // Staff: add candidate directly without public posting
+  createDirect: async (payload: CreateDirectApplicationPayload) => {
+    const formData = new FormData()
+    formData.append('candidateName', payload.candidateName)
+    formData.append('candidateEmail', payload.candidateEmail)
+    formData.append('candidatePhone', payload.candidatePhone)
+    formData.append('yearsExperience', String(payload.yearsExperience))
+    if (payload.portfolioUrl) {
+      formData.append('portfolioUrl', payload.portfolioUrl)
+    }
+    if (payload.jobPositionId) {
+      formData.append('jobPositionId', payload.jobPositionId)
+    }
+    if (payload.unlistedJobTitle) {
+      formData.append('unlistedJobTitle', payload.unlistedJobTitle)
+    }
+    if (payload.unlistedDepartment) {
+      formData.append('unlistedDepartment', payload.unlistedDepartment)
+    }
+    if (payload.notes) {
+      formData.append('notes', payload.notes)
+    }
+    if (payload.resume) {
+      formData.append('resume', payload.resume)
+    }
+
+    const response = await api.post<Application>('/applications/direct', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
     })
     return response.data
   },

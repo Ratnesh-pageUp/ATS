@@ -559,6 +559,12 @@ export function ApplicationDetailPage() {
                     <div key={act.id} className="relative">
                       <div className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-primary" />
                       <div className="font-medium text-foreground">{act.description}</div>
+                      {act.metadata?.reason && !act.description.includes(`(Reason: ${act.metadata.reason})`) && (
+                        <div className="mt-1 text-xs text-muted-foreground bg-muted/50 rounded px-2 py-1 border border-border/60">
+                          <span className="font-semibold text-foreground/80">Reason: </span>
+                          <span>{act.metadata.reason}</span>
+                        </div>
+                      )}
                       <div className="flex items-center gap-1 text-[11px] text-muted-foreground mt-0.5">
                         <Clock className="h-3 w-3" />
                         <span>

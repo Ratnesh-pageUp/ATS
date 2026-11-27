@@ -44,8 +44,8 @@ export class InterviewsController {
   @Roles(UserRole.ADMIN, UserRole.RECRUITER, UserRole.INTERVIEWER)
   @ApiOperation({ summary: 'Get all interviews with filters' })
   @ApiResponse({ status: 200, description: 'Interviews retrieved successfully' })
-  findAll(@Query() query: QueryInterviewsDto) {
-    return this.interviewsService.findAll(query);
+  findAll(@Query() query: QueryInterviewsDto, @Request() req: any) {
+    return this.interviewsService.findAll(query, req.user);
   }
 
   @Get(':id')
@@ -53,8 +53,8 @@ export class InterviewsController {
   @ApiOperation({ summary: 'Get interview details by ID' })
   @ApiResponse({ status: 200, description: 'Interview retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Interview not found' })
-  findOne(@Param('id') id: string) {
-    return this.interviewsService.findOne(id);
+  findOne(@Param('id') id: string, @Request() req: any) {
+    return this.interviewsService.findOne(id, req.user);
   }
 
   @Patch(':id')

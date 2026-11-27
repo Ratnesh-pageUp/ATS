@@ -8,18 +8,42 @@ import {
   Users,
   FileText,
   Loader2,
+  Plus,
+  Building,
+  FilePlus,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Label } from '@/components/ui/label'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { applicationsApi } from '@/services/applications'
 import { jobPositionsApi } from '@/services/jobPositions'
 import { ApplicationStatus } from '@/types'
+import { useAuth } from '@/contexts/AuthContext'
+import { UserRole } from '@/types'
 
 export function ApplicationsPage() {
   const queryClient = useQueryClient()
   const [searchParams] = useSearchParams()
+  const { user } = useAuth()
 
   const initialJobId = searchParams.get('jobPositionId') || ''
   const [jobPositionId, setJobPositionId] = useState<string>(initialJobId)
@@ -27,17 +51,40 @@ export function ApplicationsPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
 
+  // Direct Application Dialog State
+  const [isDirectDialogOpen, setIsDirectDialogOpen] = useState(false)
+  const [directForm, setDirectForm] = useState({
+    candidateName: '',
+    candidateEmail: '',
+    candidatePhone: '',
+    yearsExperience: 0,
+    portfolioUrl: '',
+    jobPositionId: '',
+    unlistedJobTitle: '',
+    unlistedDepartment: '',
+    notes: '',
+    resume: null as File | null,
+  })
+  const [jobSelectionType, setJobSelectionType] = useState<'existing' | 'unlisted'>('existing')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
   // Fetch Stats
   const { data: stats } = useQuery({
     queryKey: ['application-stats'],
     queryFn: () => applicationsApi.getStatistics(),
   })
 
-  // Fetch Job Positions for filter
+  // Fetch Job Positions for filter and direct application
   const { data: jobPositions } = useQuery({
     queryKey: ['job-positions-filter'],
     queryFn: () => jobPositionsApi.getAll({ limit: 100 }),
   })
+
+  // Filter job positions for direct application (only unlisted jobs allowed)
+  const filteredJobPositions = jobPositions?.data?.filter(job => !job.isUnlisted) || []
+
+  // Check if user can add candidates directly
+  const canAddDirectly = user?.role === UserRole.ADMIN || user?.role === UserRole.RECRUITER
 
   // Fetch Applications
   const { data: appData, isLoading } = useQuery({
@@ -48,9 +95,114 @@ export function ApplicationsPage() {
         jobPositionId: jobPositionId || undefined,
         search: search || undefined,
         page,
-        limit: 15,
+        limit: 20,
       }),
   })
+
+  // Direct Application Mutation
+  const directApplicationMutation = useMutation({
+    mutationFn: () => {
+      const formData = new FormData()
+      formData.append('candidateName', directForm.candidateName)
+      formData.append('candidateEmail', directForm.candidateEmail)
+      formData.append('candidatePhone', directForm.candidatePhone)
+      formData.append('yearsExperience', directForm.yearsExperience.toString())
+
+      if (directForm.portfolioUrl) {
+        formData.append('portfolioUrl', directForm.portfolioUrl)
+      }
+      if (directForm.notes) {
+        formData.append('notes', directForm.notes)
+      }
+      if (directForm.resume) {
+        formData.append('resume', directForm.resume)
+      }
+
+      if (jobSelectionType === 'existing' && directForm.jobPositionId) {
+        formData.append('jobPositionId', directForm.jobPositionId)
+      } else if (jobSelectionType === 'unlisted' && directForm.unlistedJobTitle) {
+        formData.append('unlistedJobTitle', directForm.unlistedJobTitle)
+        if (directForm.unlistedDepartment) {
+          formData.append('unlistedDepartment', directForm.unlistedDepartment)
+        }
+      }
+
+      return applicationsApi.createDirect(formData as any)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['applications'] })
+      queryClient.invalidateQueries({ queryKey: ['application-stats'] })
+      setIsDirectDialogOpen(false)
+      setIsSubmitting(false)
+
+      // Reset form
+      setDirectForm({
+        candidateName: '',
+        candidateEmail: '',
+        candidatePhone: '',
+        yearsExperience: 0,
+        portfolioUrl: '',
+        jobPositionId: '',
+        unlistedJobTitle: '',
+        unlistedDepartment: '',
+        notes: '',
+        resume: null,
+      })
+      setJobSelectionType('existing')
+
+      toast.success('Candidate added successfully')
+    },
+    onError: (error: any) => {
+      setIsSubmitting(false)
+      toast.error(error.response?.data?.message || 'Failed to add candidate')
+    },
+  })
+
+  const handleDirectSubmit = () => {
+    // Validate required fields
+    if (!directForm.candidateName.trim()) {
+      toast.error('Candidate name is required')
+      return
+    }
+    if (!directForm.candidateEmail.trim()) {
+      toast.error('Candidate email is required')
+      return
+    }
+    if (!directForm.candidatePhone.trim()) {
+      toast.error('Candidate phone is required')
+      return
+    }
+
+    if (jobSelectionType === 'existing' && !directForm.jobPositionId) {
+      toast.error('Please select a job position')
+      return
+    }
+
+    if (jobSelectionType === 'unlisted' && !directForm.unlistedJobTitle.trim()) {
+      toast.error('Please provide an unlisted job title')
+      return
+    }
+
+    setIsSubmitting(true)
+    directApplicationMutation.mutate()
+  }
+
+  const handleResumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      // Validate file type and size
+      const allowedTypes = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+      if (!allowedTypes.includes(file.type)) {
+        toast.error('Only PDF and Word documents are allowed')
+        return
+      }
+      if (file.size > 5 * 1024 * 1024) { // 5MB limit
+        toast.error('File size must be less than 5MB')
+        return
+      }
+      setDirectForm({ ...directForm, resume: file })
+    }
+  }
 
   // Status Update Mutation
   const updateStatusMutation = useMutation({
@@ -105,11 +257,195 @@ export function ApplicationsPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Applications</h1>
-        <p className="text-sm text-muted-foreground">
-          Review, screen, and track candidates through the hiring workflow
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Applications</h1>
+          <p className="text-sm text-muted-foreground">
+            Review, screen, and track candidates through the hiring workflow
+          </p>
+        </div>
+        {canAddDirectly && (
+          <Dialog open={isDirectDialogOpen} onOpenChange={setIsDirectDialogOpen}>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                Add Candidate Directly
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Add Candidate Without Job Posting</DialogTitle>
+                <DialogDescription>
+                  Add a candidate directly without a public job posting. You can choose an existing job position or create an unlisted/confidential position.
+                </DialogDescription>
+              </DialogHeader>
+
+              <Tabs value={jobSelectionType} onValueChange={(v: string) => setJobSelectionType(v as 'existing' | 'unlisted')} className="mt-4">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="existing">Existing Job</TabsTrigger>
+                  <TabsTrigger value="unlisted">Unlisted / Confidential Job</TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="existing" className="space-y-4 py-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="existingJob">Select Job Position</Label>
+                    <Select value={directForm.jobPositionId} onValueChange={(value: string) => setDirectForm({...directForm, jobPositionId: value})}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a job position" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {filteredJobPositions.map((job) => (
+                          <SelectItem key={job.id} value={job.id}>
+                            {job.title} - {job.department || 'General'}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-sm text-muted-foreground">
+                      Choose from existing active job positions (unlisted jobs are not shown here)
+                    </p>
+                  </div>
+                </TabsContent>
+
+                <TabsContent value="unlisted" className="space-y-4 py-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="unlistedTitle">Job Title</Label>
+                    <Input
+                      id="unlistedTitle"
+                      value={directForm.unlistedJobTitle}
+                      onChange={(e) => setDirectForm({...directForm, unlistedJobTitle: e.target.value})}
+                      placeholder="e.g., Confidential Staff Architect"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="unlistedDepartment">Department (Optional)</Label>
+                    <Input
+                      id="unlistedDepartment"
+                      value={directForm.unlistedDepartment}
+                      onChange={(e) => setDirectForm({...directForm, unlistedDepartment: e.target.value})}
+                      placeholder="e.g., Engineering"
+                    />
+                  </div>
+                  <div className="rounded-md border p-3 bg-amber-50 dark:bg-amber-950/20">
+                    <p className="text-sm text-amber-800 dark:text-amber-300">
+                      <Building className="inline h-4 w-4 mr-1" />
+                      This job will be created as unlisted and will not appear on the public careers portal.
+                    </p>
+                  </div>
+                </TabsContent>
+              </Tabs>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="candidateName">Candidate Name *</Label>
+                  <Input
+                    id="candidateName"
+                    value={directForm.candidateName}
+                    onChange={(e) => setDirectForm({...directForm, candidateName: e.target.value})}
+                    placeholder="John Doe"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="candidateEmail">Email *</Label>
+                  <Input
+                    id="candidateEmail"
+                    type="email"
+                    value={directForm.candidateEmail}
+                    onChange={(e) => setDirectForm({...directForm, candidateEmail: e.target.value})}
+                    placeholder="john.doe@example.com"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="candidatePhone">Phone *</Label>
+                  <Input
+                    id="candidatePhone"
+                    value={directForm.candidatePhone}
+                    onChange={(e) => setDirectForm({...directForm, candidatePhone: e.target.value})}
+                    placeholder="+1 (555) 123-4567"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="yearsExperience">Years Experience</Label>
+                  <Input
+                    id="yearsExperience"
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={directForm.yearsExperience}
+                    onChange={(e) => setDirectForm({...directForm, yearsExperience: parseFloat(e.target.value) || 0})}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="portfolioUrl">Portfolio URL (Optional)</Label>
+                <Input
+                  id="portfolioUrl"
+                  value={directForm.portfolioUrl}
+                  onChange={(e) => setDirectForm({...directForm, portfolioUrl: e.target.value})}
+                  placeholder="https://linkedin.com/in/johndoe"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="resume">Resume (Optional)</Label>
+                <Input
+                  id="resume"
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  onChange={handleResumeChange}
+                />
+                {directForm.resume && (
+                  <p className="text-sm text-muted-foreground">
+                    Selected: {directForm.resume.name} ({(directForm.resume.size / 1024 / 1024).toFixed(2)} MB)
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">PDF or Word document, max 5MB</p>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="notes">Notes (Optional)</Label>
+                <textarea
+                  id="notes"
+                  className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  value={directForm.notes}
+                  onChange={(e) => setDirectForm({...directForm, notes: e.target.value})}
+                  placeholder="e.g., Referred by John, strong background in Node.js"
+                  rows={3}
+                />
+              </div>
+
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  onClick={() => setIsDirectDialogOpen(false)}
+                  disabled={isSubmitting}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleDirectSubmit}
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Adding Candidate...
+                    </>
+                  ) : (
+                    <>
+                      <FilePlus className="mr-2 h-4 w-4" />
+                      Add Candidate
+                    </>
+                  )}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
 
       {/* Quick Stats Grid */}
