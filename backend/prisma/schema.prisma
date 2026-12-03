@@ -138,6 +138,8 @@ model Application {
   @@index([candidateEmail])
   @@index([submittedAt])
   @@index([assignedReviewerId])
+  @@unique([candidateEmail, jobPositionId])
+  @@unique([candidatePhone, jobPositionId])
   @@map("applications")
 }
 

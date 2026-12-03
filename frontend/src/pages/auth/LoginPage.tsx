@@ -61,12 +61,6 @@ export function LoginPage() {
               {isLoading ? 'Logging in...' : 'Login'}
             </Button>
           </form>
-          <div className="mt-6 rounded-md bg-muted p-4 text-sm">
-            <p className="font-medium">Test Credentials:</p>
-            <p className="mt-2">Admin: admin@company.com / Admin@123</p>
-            <p>Recruiter: recruiter@company.com / Recruiter@123</p>
-            <p>Interviewer: interviewer@company.com / Interviewer@123</p>
-          </div>
         </CardContent>
       </Card>
     </div>

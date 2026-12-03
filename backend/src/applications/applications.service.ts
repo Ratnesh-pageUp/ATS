@@ -36,16 +36,28 @@ export class ApplicationsService {
       throw new BadRequestException('This job position is no longer accepting applications');
     }
 
-    // Check for duplicate application
-    const existingApplication = await this.prisma.application.findFirst({
+    // Check for duplicate application for same job (email + jobPosition)
+    const existingApplicationByEmail = await this.prisma.application.findFirst({
       where: {
         candidateEmail: createDto.candidateEmail,
         jobPositionId: createDto.jobPositionId,
       },
     });
 
-    if (existingApplication) {
+    if (existingApplicationByEmail) {
       throw new BadRequestException('You have already applied for this position');
+    }
+
+    // Check for duplicate application for same job (phone + jobPosition)
+    const existingApplicationByPhone = await this.prisma.application.findFirst({
+      where: {
+        candidatePhone: createDto.candidatePhone,
+        jobPositionId: createDto.jobPositionId,
+      },
+    });
+
+    if (existingApplicationByPhone) {
+      throw new BadRequestException('This phone number has already been used to apply for this position');
     }
 
     const referenceNumber = this.generateReferenceNumber();
@@ -137,6 +149,30 @@ export class ApplicationsService {
       }
     }
 
+    // Check for duplicate application for same job (email + jobPosition)
+    const existingApplicationByEmail = await this.prisma.application.findFirst({
+      where: {
+        candidateEmail: createDto.candidateEmail.toLowerCase(),
+        jobPositionId: finalJobPositionId,
+      },
+    });
+
+    if (existingApplicationByEmail) {
+      throw new BadRequestException('This candidate has already applied for this position');
+    }
+
+    // Check for duplicate application for same job (phone + jobPosition)
+    const existingApplicationByPhone = await this.prisma.application.findFirst({
+      where: {
+        candidatePhone: createDto.candidatePhone,
+        jobPositionId: finalJobPositionId,
+      },
+    });
+
+    if (existingApplicationByPhone) {
+      throw new BadRequestException('This phone number has already been used to apply for this position');
+    }
+
     const referenceNumber = this.generateReferenceNumber();
 
     const application = await this.prisma.application.create({
@@ -222,6 +258,14 @@ export class ApplicationsService {
       if (assignedReviewerId) {
         where.assignedReviewerId = assignedReviewerId;
       }
+    }
+
+    if (status) {
+      where.status = status;
+    }
+
+    if (jobPositionId) {
+      where.jobPositionId = jobPositionId;
     }
 
     if (search) {

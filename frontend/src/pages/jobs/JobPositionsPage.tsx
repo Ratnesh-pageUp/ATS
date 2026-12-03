@@ -203,7 +203,12 @@ export function JobPositionsPage() {
                   {data.data.map((job) => (
                     <tr key={job.id} className="hover:bg-muted/30">
                       <td className="px-4 py-3">
-                        <div className="font-semibold text-foreground">{job.title}</div>
+                        <Link
+                          to={`/applications?jobPositionId=${job.id}`}
+                          className="font-semibold text-foreground hover:text-primary hover:underline"
+                        >
+                          {job.title}
+                        </Link>
                         <div className="text-xs text-muted-foreground">
                           {job.department || 'General'}
                         </div>
