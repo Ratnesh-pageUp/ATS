@@ -44,8 +44,16 @@ async function bootstrap() {
   const port = configService.get('PORT', 3000);
   await app.listen(port);
 
-  console.log(`🚀 Application is running on: http://localhost:${port}/${apiPrefix}`);
-  console.log(`📚 Swagger docs available at: http://localhost:${port}/${apiPrefix}/docs`);
+  const nodeEnv = configService.get('NODE_ENV', 'development');
+  const isProduction = nodeEnv === 'production';
+
+  if (isProduction) {
+    console.log(`🚀 Application is running on port: ${port}/${apiPrefix}`);
+    console.log(`📚 Swagger docs available at: /${apiPrefix}/docs`);
+  } else {
+    console.log(`🚀 Application is running on: http://localhost:${port}/${apiPrefix}`);
+    console.log(`📚 Swagger docs available at: http://localhost:${port}/${apiPrefix}/docs`);
+  }
 }
 
 bootstrap();

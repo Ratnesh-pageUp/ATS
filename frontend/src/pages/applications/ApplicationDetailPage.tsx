@@ -28,6 +28,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { applicationsApi } from '@/services/applications'
+import { getResourceUrl } from '@/config'
 import {
   interviewsApi,
   CreateInterviewInput,
@@ -228,10 +229,7 @@ export function ApplicationDetailPage() {
     try {
       const res = await applicationsApi.getResumeUrl(id)
       if (res?.url) {
-        const fullUrl = res.url.startsWith('http')
-          ? res.url
-          : `http://localhost:3000${res.url}`
-        window.open(fullUrl, '_blank')
+        window.open(getResourceUrl(res.url), '_blank')
       } else {
         toast.error('Resume URL not found')
       }

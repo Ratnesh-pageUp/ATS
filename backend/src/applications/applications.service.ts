@@ -2,14 +2,14 @@ import { Injectable, NotFoundException, BadRequestException, ForbiddenException 
 import { PrismaService } from '../prisma/prisma.service';
 import { EmailsService } from '../emails/emails.service';
 import { CreateApplicationDto, CreateDirectApplicationDto, QueryApplicationsDto } from './dto';
-import { FileUploadService } from './file-upload.service';
+import { CloudinaryUploadService } from '../file-upload/cloudinary-upload.service';
 import { ApplicationStatus, Prisma, ActivityType } from '@prisma/client';
 
 @Injectable()
 export class ApplicationsService {
   constructor(
     private prisma: PrismaService,
-    private fileUploadService: FileUploadService,
+    private cloudinaryUploadService: CloudinaryUploadService,
     private emailsService: EmailsService,
   ) {}
 
@@ -75,7 +75,7 @@ export class ApplicationsService {
         status: ApplicationStatus.NEW,
         resume: resumeFile
           ? {
-              create: await this.fileUploadService.saveFile(resumeFile),
+              create: await this.cloudinaryUploadService.uploadResume(resumeFile),
             }
           : undefined,
         activities: {
@@ -187,7 +187,7 @@ export class ApplicationsService {
         status: ApplicationStatus.NEW,
         resume: resumeFile
           ? {
-              create: await this.fileUploadService.saveFile(resumeFile),
+              create: await this.cloudinaryUploadService.uploadResume(resumeFile),
             }
           : undefined,
         notes: createDto.notes
@@ -503,7 +503,7 @@ export class ApplicationsService {
       throw new NotFoundException('Resume not found for this application');
     }
 
-    return this.fileUploadService.getFileUrl(application.resume.storageKey);
+    return this.cloudinaryUploadService.getResumeUrl(application.resume.storageKey);
   }
 
   async getStatistics() {

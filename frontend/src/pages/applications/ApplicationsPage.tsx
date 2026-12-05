@@ -39,6 +39,7 @@ import { jobPositionsApi } from '@/services/jobPositions'
 import { ApplicationStatus } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
 import { UserRole } from '@/types'
+import { getResourceUrl } from '@/config'
 
 export function ApplicationsPage() {
   const queryClient = useQueryClient()
@@ -241,11 +242,7 @@ export function ApplicationsPage() {
     try {
       const res = await applicationsApi.getResumeUrl(appId)
       if (res?.url) {
-        // Open resume in new tab or trigger download
-        const fullUrl = res.url.startsWith('http')
-          ? res.url
-          : `http://localhost:3000${res.url}`
-        window.open(fullUrl, '_blank')
+        window.open(getResourceUrl(res.url), '_blank')
       } else {
         toast.error('Resume URL not available')
       }

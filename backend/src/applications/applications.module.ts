@@ -2,25 +2,17 @@ import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { ApplicationsController } from './applications.controller';
 import { ApplicationsService } from './applications.service';
-import { FileUploadService } from './file-upload.service';
+import { CloudinaryUploadService } from '../file-upload/cloudinary-upload.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { EmailsModule } from '../emails/emails.module';
-import { diskStorage } from 'multer';
-import { extname } from 'path';
+import { memoryStorage } from 'multer';
 
 @Module({
   imports: [
     PrismaModule,
     EmailsModule,
     MulterModule.register({
-      storage: diskStorage({
-        destination: './uploads/resumes',
-        filename: (req, file, callback) => {
-          const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-          const ext = extname(file.originalname);
-          callback(null, `resume-${uniqueSuffix}${ext}`);
-        },
-      }),
+      storage: memoryStorage(), // Store in memory, then upload to Cloudinary
       limits: {
         fileSize: 5 * 1024 * 1024, // 5MB
       },
@@ -39,7 +31,7 @@ import { extname } from 'path';
     }),
   ],
   controllers: [ApplicationsController],
-  providers: [ApplicationsService, FileUploadService],
+  providers: [ApplicationsService, CloudinaryUploadService],
   exports: [ApplicationsService],
 })
 export class ApplicationsModule {}
